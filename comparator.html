@@ -24,7 +24,6 @@
         --success: #15803d;
         --success-bg: #edf9f0;
         --success-2: #d9f2e0;
-        --warning: #b45309;
         --editor: #ffffff;
         --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
         --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -233,6 +232,7 @@
 
       .pane-header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
@@ -241,6 +241,14 @@
       .pane-title {
         font-size: 13px;
         font-weight: 600;
+      }
+
+      .pane-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
       }
 
       .file-button {
@@ -269,6 +277,12 @@
         font-weight: 500;
       }
 
+      .pane-note {
+        min-height: 16px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
       .editor {
         width: 100%;
         min-height: 280px;
@@ -280,6 +294,10 @@
         color: var(--text);
         font: 12px/1.6 var(--mono);
         tab-size: 2;
+      }
+
+      .editor[hidden] {
+        display: none;
       }
 
       .editor:focus,
@@ -327,6 +345,22 @@
 
       .detail-line {
         min-height: 18px;
+      }
+
+      .summary-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 10px;
+        padding-top: 4px;
+      }
+
+      .summary-actions[hidden] {
+        display: none;
+      }
+
+      .summary-actions-note {
+        color: var(--muted);
       }
 
       .diff-table {
@@ -519,7 +553,8 @@
           grid-template-columns: 1fr;
         }
 
-        .toolbar-controls {
+        .toolbar-controls,
+        .pane-actions {
           justify-content: flex-start;
         }
 
@@ -556,7 +591,7 @@
       <header class="topbar">
         <div class="title-block">
           <h1>CSV Diff</h1>
-          <p>Side-by-side line diff for two CSV files.</p>
+          <p>Side-by-side CSV comparison tuned for larger files.</p>
         </div>
         <div class="toolbar-controls">
           <div class="control-group">
@@ -567,7 +602,7 @@
             </select>
           </div>
           <label class="control-group toggle">
-            <input type="checkbox" id="ignoreQuotes" />
+            <input type="checkbox" id="ignoreQuotes" checked />
             <span>Ignore single and double quotes</span>
           </label>
           <label class="control-group toggle">
@@ -588,14 +623,29 @@
         </div>
       </section>
 
+      <section class="keybar">
+        <div class="keybar-head">
+          <div class="keybar-title">Exclude columns from comparison (optional)</div>
+          <div class="mode-text" id="excludeText">No excluded columns</div>
+        </div>
+        <div class="key-picker is-empty" id="excludePicker">
+          Load both CSV files to choose columns to ignore in the diff.
+        </div>
+      </section>
+
       <section class="workspace">
         <article class="editor-pane">
           <div class="pane-header">
             <div class="pane-title">Left</div>
-            <label class="file-button">
-              Load CSV
-              <input type="file" id="leftFile" accept=".csv,text/csv" />
-            </label>
+            <div class="pane-actions">
+              <button class="button" id="leftEditButton">Edit source</button>
+              <button class="button" id="leftApplyButton" disabled>Apply changes</button>
+              <button class="button" id="leftHideButton" hidden>Hide source</button>
+              <label class="file-button">
+                Load CSV
+                <input type="file" id="leftFile" accept=".csv,text/csv" />
+              </label>
+            </div>
           </div>
           <div class="pane-meta">
             <span><strong>File:</strong> <span id="leftMetaFile">Not loaded</span></span>
@@ -603,11 +653,13 @@
             <span><strong>Columns:</strong> <span id="leftMetaColumns">—</span></span>
             <span><strong>Rows:</strong> <span id="leftMetaRows">—</span></span>
           </div>
+          <div class="pane-note" id="leftNote">Load a CSV file or open the editor to paste data.</div>
           <textarea
             id="leftEditor"
             class="editor"
             spellcheck="false"
-            placeholder="Left CSV content will appear here after loading. You can also paste raw CSV text directly."
+            hidden
+            placeholder="Paste or inspect the left CSV source here."
           ></textarea>
           <div class="error-box" id="leftError"></div>
         </article>
@@ -615,10 +667,15 @@
         <article class="editor-pane">
           <div class="pane-header">
             <div class="pane-title">Right</div>
-            <label class="file-button">
-              Load CSV
-              <input type="file" id="rightFile" accept=".csv,text/csv" />
-            </label>
+            <div class="pane-actions">
+              <button class="button" id="rightEditButton">Edit source</button>
+              <button class="button" id="rightApplyButton" disabled>Apply changes</button>
+              <button class="button" id="rightHideButton" hidden>Hide source</button>
+              <label class="file-button">
+                Load CSV
+                <input type="file" id="rightFile" accept=".csv,text/csv" />
+              </label>
+            </div>
           </div>
           <div class="pane-meta">
             <span><strong>File:</strong> <span id="rightMetaFile">Not loaded</span></span>
@@ -626,11 +683,13 @@
             <span><strong>Columns:</strong> <span id="rightMetaColumns">—</span></span>
             <span><strong>Rows:</strong> <span id="rightMetaRows">—</span></span>
           </div>
+          <div class="pane-note" id="rightNote">Load a CSV file or open the editor to paste data.</div>
           <textarea
             id="rightEditor"
             class="editor"
             spellcheck="false"
-            placeholder="Right CSV content will appear here after loading. You can also paste raw CSV text directly."
+            hidden
+            placeholder="Paste or inspect the right CSV source here."
           ></textarea>
           <div class="error-box" id="rightError"></div>
         </article>
@@ -644,6 +703,18 @@
           <div class="summary-line" id="schemaBar"></div>
           <div class="summary-line detail-line" id="detailBar">
             <span>Click or focus a changed value to inspect its column.</span>
+          </div>
+          <div class="summary-actions" id="exportBar" hidden>
+            <span class="summary-actions-note" id="exportNote"></span>
+            <button class="button" id="exportReviewButton" disabled>Export review CSV</button>
+            <button class="button" id="exportLeftButton" disabled>Export left CSV</button>
+            <button class="button" id="exportRightButton" disabled>Export right CSV</button>
+          </div>
+          <div class="summary-actions" id="pagerBar" hidden>
+            <button class="button" id="prevPageButton" disabled>Prev</button>
+            <button class="button" id="nextPageButton" disabled>Next</button>
+            <span class="summary-actions-note" id="pageStatus"></span>
+            <span class="summary-actions-note" id="visibleStatus"></span>
           </div>
         </div>
         <div class="diff-table">
@@ -659,6 +730,11 @@
     </div>
 
     <script>
+      const PAGE_SIZE = 200;
+      const LARGE_SOURCE_BYTES = 512 * 1024;
+      const LARGE_SOURCE_ROWS = 10000;
+      const COMPARE_BUTTON_LABEL = "Compare";
+
       const dom = {
         leftFile: document.getElementById("leftFile"),
         rightFile: document.getElementById("rightFile"),
@@ -666,6 +742,14 @@
         rightEditor: document.getElementById("rightEditor"),
         leftError: document.getElementById("leftError"),
         rightError: document.getElementById("rightError"),
+        leftNote: document.getElementById("leftNote"),
+        rightNote: document.getElementById("rightNote"),
+        leftEditButton: document.getElementById("leftEditButton"),
+        rightEditButton: document.getElementById("rightEditButton"),
+        leftApplyButton: document.getElementById("leftApplyButton"),
+        rightApplyButton: document.getElementById("rightApplyButton"),
+        leftHideButton: document.getElementById("leftHideButton"),
+        rightHideButton: document.getElementById("rightHideButton"),
         leftMetaFile: document.getElementById("leftMetaFile"),
         rightMetaFile: document.getElementById("rightMetaFile"),
         leftMetaDelimiter: document.getElementById("leftMetaDelimiter"),
@@ -680,30 +764,1151 @@
         compareButton: document.getElementById("compareButton"),
         keyPicker: document.getElementById("keyPicker"),
         modeText: document.getElementById("modeText"),
+        excludePicker: document.getElementById("excludePicker"),
+        excludeText: document.getElementById("excludeText"),
         summaryBar: document.getElementById("summaryBar"),
         schemaBar: document.getElementById("schemaBar"),
         detailBar: document.getElementById("detailBar"),
+        exportBar: document.getElementById("exportBar"),
+        exportNote: document.getElementById("exportNote"),
+        exportReviewButton: document.getElementById("exportReviewButton"),
+        exportLeftButton: document.getElementById("exportLeftButton"),
+        exportRightButton: document.getElementById("exportRightButton"),
+        pagerBar: document.getElementById("pagerBar"),
+        prevPageButton: document.getElementById("prevPageButton"),
+        nextPageButton: document.getElementById("nextPageButton"),
+        pageStatus: document.getElementById("pageStatus"),
+        visibleStatus: document.getElementById("visibleStatus"),
         diffBody: document.getElementById("diffBody"),
       };
 
+      function createSideState() {
+        return {
+          fileName: "",
+          sourceText: "",
+          draftText: "",
+          headers: [],
+          rowCount: 0,
+          delimiter: "",
+          warning: "",
+          error: "",
+          hasParsed: false,
+          hasSource: false,
+          isEditorVisible: false,
+          isDirty: false,
+          isLarge: false,
+          byteSize: 0,
+          revision: 0,
+        };
+      }
+
       const state = {
-        left: {
-          fileName: "",
-          parsed: null,
-          error: "",
-          debounceId: null,
-        },
-        right: {
-          fileName: "",
-          parsed: null,
-          error: "",
-          debounceId: null,
-        },
+        left: createSideState(),
+        right: createSideState(),
         selectedKeys: new Set(),
+        excludedColumns: new Set(),
         delimiter: ";",
-        ignoreQuotes: false,
+        ignoreQuotes: true,
         comparison: null,
+        currentSlice: null,
+        currentPage: 1,
+        isParsing: false,
+        isComparing: false,
+        isExporting: false,
+        syncVersion: 0,
+        compareVersion: 0,
+        sliceVersion: 0,
       };
+
+      const workerSource = String.raw`
+        function createSideState() {
+          return {
+            sourceText: "",
+            parsed: null,
+            error: "",
+          };
+        }
+
+        const state = {
+          sides: {
+            left: createSideState(),
+            right: createSideState(),
+          },
+          comparison: null,
+        };
+
+        self.addEventListener("message", function (event) {
+          const data = event.data || {};
+          const requestId = data.requestId;
+          try {
+            let result;
+            if (data.type === "syncSides") {
+              result = syncSides(data.payload || {});
+            } else if (data.type === "compare") {
+              result = compare(data.payload || {});
+            } else if (data.type === "getVisibleSlice") {
+              result = getVisibleSlice(data.payload || {});
+            } else if (data.type === "exportComparison") {
+              result = exportComparison(data.payload || {});
+            } else {
+              throw new Error("Unsupported worker message: " + data.type);
+            }
+            self.postMessage({ requestId: requestId, ok: true, result: result });
+          } catch (error) {
+            self.postMessage({
+              requestId: requestId,
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        });
+
+        function syncSides(payload) {
+          const sides = Array.isArray(payload.sides) ? payload.sides : [];
+          const metas = [];
+          state.comparison = null;
+          for (let index = 0; index < sides.length; index += 1) {
+            const entry = sides[index];
+            if (!entry || (entry.sideName !== "left" && entry.sideName !== "right")) {
+              throw new Error("Unknown side in sync request.");
+            }
+            const side = state.sides[entry.sideName];
+            side.sourceText = String(entry.sourceText ?? "");
+            parseAndStoreSide(entry.sideName, payload.delimiter, payload.ignoreQuotes);
+            metas.push(buildSideMeta(entry.sideName));
+          }
+          return { metas: metas };
+        }
+
+        function compare(payload) {
+          const leftParsed = state.sides.left.parsed;
+          const rightParsed = state.sides.right.parsed;
+          if (!leftParsed || !rightParsed || state.sides.left.error || state.sides.right.error) {
+            throw new Error("Load two valid CSV files before comparing.");
+          }
+
+          const keyColumns = Array.isArray(payload.keyColumns) ? payload.keyColumns : [];
+          const excludedColumns = Array.isArray(payload.excludedColumns) ? payload.excludedColumns : [];
+          const comparison = keyColumns.length
+            ? compareByKey(leftParsed, rightParsed, keyColumns, excludedColumns)
+            : compareByLine(leftParsed, rightParsed, excludedColumns);
+
+          state.comparison = comparison;
+          return buildComparisonSummary(comparison);
+        }
+
+        function getVisibleSlice(payload) {
+          if (!state.comparison) {
+            throw new Error("No comparison available.");
+          }
+
+          const comparison = state.comparison;
+          const hideUnchanged = Boolean(payload.hideUnchanged);
+          const pageSize = Math.max(1, Math.min(1000, Number(payload.pageSize) || 200));
+          const totalVisibleRows = hideUnchanged
+            ? comparison.changedRowIndexes.length
+            : comparison.rows.length;
+          const pageCount = totalVisibleRows
+            ? Math.ceil(totalVisibleRows / pageSize)
+            : 1;
+          const page = Math.min(pageCount, Math.max(1, Number(payload.page) || 1));
+          const startIndex = (page - 1) * pageSize;
+          const endIndex = Math.min(startIndex + pageSize, totalVisibleRows);
+          const rowIndexes = [];
+
+          if (hideUnchanged) {
+            for (let index = startIndex; index < endIndex; index += 1) {
+              rowIndexes.push(comparison.changedRowIndexes[index]);
+            }
+          } else {
+            for (let index = startIndex; index < endIndex; index += 1) {
+              rowIndexes.push(index);
+            }
+          }
+
+          return {
+            page: page,
+            pageCount: pageCount,
+            pageSize: pageSize,
+            totalVisibleRows: totalVisibleRows,
+            totalRows: comparison.rows.length,
+            rows: rowIndexes.map(function (comparisonRowIndex) {
+              return buildSliceRow(comparison, comparisonRowIndex);
+            }),
+          };
+        }
+
+        function exportComparison(payload) {
+          if (!state.comparison) {
+            throw new Error("No comparison available.");
+          }
+
+          const comparison = state.comparison;
+          const hideUnchanged = Boolean(payload.hideUnchanged);
+          const rowIndexes = hideUnchanged
+            ? comparison.changedRowIndexes.slice()
+            : comparison.rows.map(function (_, index) {
+                return index;
+              });
+
+          let rows;
+          if (payload.kind === "review") {
+            rows = buildReviewExportRows(comparison, rowIndexes);
+          } else if (payload.kind === "left" || payload.kind === "right") {
+            rows = buildSideExportRows(comparison, rowIndexes, payload.kind);
+          } else {
+            throw new Error("Unsupported export type.");
+          }
+
+          return {
+            content: buildCsvContent(rows, comparison.delimiter),
+          };
+        }
+
+        function buildReviewExportRows(comparison, rowIndexes) {
+          const header = [
+            "status",
+            "label",
+            "left_line",
+            "right_line",
+            "changed_columns",
+            "key_columns",
+          ];
+
+          for (let index = 0; index < comparison.displayColumns.length; index += 1) {
+            const column = comparison.displayColumns[index];
+            header.push("left__" + column, "right__" + column);
+          }
+
+          const rows = [header];
+
+          for (let index = 0; index < rowIndexes.length; index += 1) {
+            const comparisonRow = comparison.rows[rowIndexes[index]];
+            const leftCells = buildDisplayCells(
+              state.sides.left.parsed,
+              comparisonRow.leftRowIndex,
+              comparison.leftDisplayIndexes,
+            );
+            const rightCells = buildDisplayCells(
+              state.sides.right.parsed,
+              comparisonRow.rightRowIndex,
+              comparison.rightDisplayIndexes,
+            );
+            const changedColumns = comparisonRow.changedColumnIndexes.map(function (displayIndex) {
+              return comparison.displayColumns[displayIndex];
+            });
+            const keyColumns = comparison.keyColumnIndexes.map(function (displayIndex) {
+              return comparison.displayColumns[displayIndex];
+            });
+            const row = [
+              comparisonRow.status,
+              comparisonRow.label,
+              comparisonRow.leftRowIndex === null
+                ? ""
+                : state.sides.left.parsed.rows[comparisonRow.leftRowIndex].lineNumber,
+              comparisonRow.rightRowIndex === null
+                ? ""
+                : state.sides.right.parsed.rows[comparisonRow.rightRowIndex].lineNumber,
+              changedColumns.join(" | "),
+              keyColumns.join(" | "),
+            ];
+
+            for (let cellIndex = 0; cellIndex < comparison.displayColumns.length; cellIndex += 1) {
+              row.push(leftCells ? leftCells[cellIndex] : "");
+              row.push(rightCells ? rightCells[cellIndex] : "");
+            }
+
+            rows.push(row);
+          }
+
+          return rows;
+        }
+
+        function buildSideExportRows(comparison, rowIndexes, sideName) {
+          const isLeft = sideName === "left";
+          const parsed = isLeft ? state.sides.left.parsed : state.sides.right.parsed;
+          const displayIndexes = isLeft ? comparison.leftDisplayIndexes : comparison.rightDisplayIndexes;
+          const header = [
+            "diff_status",
+            "label",
+            "source_line",
+            "matched_line",
+            "changed_columns",
+            "key_columns",
+          ].concat(comparison.displayColumns);
+          const rows = [header];
+
+          for (let index = 0; index < rowIndexes.length; index += 1) {
+            const comparisonRow = comparison.rows[rowIndexes[index]];
+            const rowIndex = isLeft ? comparisonRow.leftRowIndex : comparisonRow.rightRowIndex;
+            if (rowIndex === null) {
+              continue;
+            }
+
+            const cells = buildDisplayCells(parsed, rowIndex, displayIndexes);
+            const changedColumns = comparisonRow.changedColumnIndexes.map(function (displayIndex) {
+              return comparison.displayColumns[displayIndex];
+            });
+            const keyColumns = comparison.keyColumnIndexes.map(function (displayIndex) {
+              return comparison.displayColumns[displayIndex];
+            });
+            const row = [
+              comparisonRow.status,
+              comparisonRow.label,
+              parsed.rows[rowIndex].lineNumber,
+              isLeft
+                ? comparisonRow.rightRowIndex === null
+                  ? ""
+                  : state.sides.right.parsed.rows[comparisonRow.rightRowIndex].lineNumber
+                : comparisonRow.leftRowIndex === null
+                  ? ""
+                  : state.sides.left.parsed.rows[comparisonRow.leftRowIndex].lineNumber,
+              changedColumns.join(" | "),
+              keyColumns.join(" | "),
+            ];
+
+            for (let cellIndex = 0; cellIndex < cells.length; cellIndex += 1) {
+              row.push(cells[cellIndex]);
+            }
+
+            rows.push(row);
+          }
+
+          return rows;
+        }
+
+        function buildComparisonSummary(comparison) {
+          return {
+            mode: comparison.mode,
+            keyColumns: comparison.keyColumns.slice(),
+            keyColumnIndexes: comparison.keyColumnIndexes.slice(),
+            excludedColumns: comparison.excludedColumns.slice(),
+            displayColumns: comparison.displayColumns.slice(),
+            counts: {
+              unchanged: comparison.counts.unchanged,
+              modified: comparison.counts.modified,
+              added: comparison.counts.added,
+              removed: comparison.counts.removed,
+            },
+            headerDiff: {
+              onlyLeft: comparison.headerDiff.onlyLeft.slice(),
+              onlyRight: comparison.headerDiff.onlyRight.slice(),
+            },
+            duplicateKeys: {
+              left: comparison.duplicateKeys.left,
+              right: comparison.duplicateKeys.right,
+            },
+            totalRows: comparison.rows.length,
+            changedRowCount: comparison.changedRowIndexes.length,
+            delimiter: comparison.delimiter,
+          };
+        }
+
+        function buildSliceRow(comparison, comparisonRowIndex) {
+          const row = comparison.rows[comparisonRowIndex];
+          return {
+            status: row.status,
+            label: row.label,
+            leftLine: row.leftRowIndex === null
+              ? null
+              : state.sides.left.parsed.rows[row.leftRowIndex].lineNumber,
+            rightLine: row.rightRowIndex === null
+              ? null
+              : state.sides.right.parsed.rows[row.rightRowIndex].lineNumber,
+            changedColumnIndexes: row.changedColumnIndexes.slice(),
+            leftCells: buildDisplayCells(
+              state.sides.left.parsed,
+              row.leftRowIndex,
+              comparison.leftDisplayIndexes,
+            ),
+            rightCells: buildDisplayCells(
+              state.sides.right.parsed,
+              row.rightRowIndex,
+              comparison.rightDisplayIndexes,
+            ),
+          };
+        }
+
+        function parseAndStoreSide(sideName, delimiter, ignoreQuotes) {
+          const side = state.sides[sideName];
+          if (!side.sourceText.trim()) {
+            side.parsed = null;
+            side.error = "";
+            return;
+          }
+
+          try {
+            side.parsed = parseCsvText(side.sourceText, delimiter, ignoreQuotes);
+            side.error = "";
+          } catch (error) {
+            side.parsed = null;
+            side.error = error instanceof Error ? error.message : "Failed to parse CSV.";
+          }
+        }
+
+        function buildSideMeta(sideName) {
+          const side = state.sides[sideName];
+          const parsed = side.parsed;
+          return {
+            sideName: sideName,
+            error: side.error,
+            warning: parsed && parsed.warnings.length ? parsed.warnings[0] : "",
+            headers: parsed ? parsed.headers.slice() : [],
+            rowCount: parsed ? parsed.rows.length : 0,
+            delimiter: parsed ? parsed.delimiter : "",
+            hasParsed: Boolean(parsed),
+            hasSource: Boolean(side.sourceText.trim()),
+          };
+        }
+
+        function normalizeHeader(header, index) {
+          const raw = String(header ?? "");
+          const clean = index === 0 ? raw.replace(/^\uFEFF/, "") : raw;
+          return clean.length ? clean : "column_" + (index + 1);
+        }
+
+        function buildHeaderIndex(headers) {
+          const index = new Map();
+          for (let position = 0; position < headers.length; position += 1) {
+            index.set(headers[position], position);
+          }
+          return index;
+        }
+
+        function parseCsvText(text, delimiter, ignoreQuotes) {
+          const rawSource = String(text ?? "");
+          const source = ignoreQuotes ? rawSource.replace(/['"]/g, "") : rawSource;
+          if (!source.trim()) {
+            throw new Error("CSV is empty.");
+          }
+
+          const rows = [];
+          let currentRow = [];
+          let currentCell = "";
+          let inQuotes = false;
+
+          function pushCell() {
+            currentRow.push(currentCell);
+            currentCell = "";
+          }
+
+          function pushRow() {
+            rows.push(currentRow);
+            currentRow = [];
+          }
+
+          for (let index = 0; index < source.length; index += 1) {
+            const char = source[index];
+
+            if (inQuotes) {
+              if (char === '"') {
+                if (source[index + 1] === '"') {
+                  currentCell += '"';
+                  index += 1;
+                } else {
+                  inQuotes = false;
+                }
+              } else {
+                currentCell += char;
+              }
+              continue;
+            }
+
+            if (char === '"') {
+              inQuotes = true;
+            } else if (char === delimiter) {
+              pushCell();
+            } else if (char === "\n") {
+              pushCell();
+              pushRow();
+            } else if (char === "\r") {
+              pushCell();
+              pushRow();
+              if (source[index + 1] === "\n") {
+                index += 1;
+              }
+            } else {
+              currentCell += char;
+            }
+          }
+
+          if (inQuotes) {
+            throw new Error('A quoted value is not closed. Check for a missing closing double quote (").');
+          }
+
+          pushCell();
+          pushRow();
+
+          while (
+            rows.length &&
+            rows[rows.length - 1].length === 1 &&
+            rows[rows.length - 1][0] === ""
+          ) {
+            rows.pop();
+          }
+
+          if (!rows.length) {
+            throw new Error("CSV has no data.");
+          }
+
+          const baseHeaders = rows[0].map(function (header, index) {
+            return normalizeHeader(header, index);
+          });
+          const dataMatrix = rows.slice(1);
+          let maxColumns = baseHeaders.length;
+
+          for (let rowIndex = 0; rowIndex < dataMatrix.length; rowIndex += 1) {
+            if (dataMatrix[rowIndex].length > maxColumns) {
+              maxColumns = dataMatrix[rowIndex].length;
+            }
+          }
+
+          const headers = baseHeaders.slice();
+          for (let index = headers.length; index < maxColumns; index += 1) {
+            headers.push("__extra_" + (index - baseHeaders.length + 1));
+          }
+
+          const dataRows = [];
+          for (let rowIndex = 0; rowIndex < dataMatrix.length; rowIndex += 1) {
+            const cells = dataMatrix[rowIndex];
+            let hasValue = false;
+            for (let cellIndex = 0; cellIndex < cells.length; cellIndex += 1) {
+              if (String(cells[cellIndex] ?? "").length) {
+                hasValue = true;
+                break;
+              }
+            }
+            if (!hasValue) {
+              continue;
+            }
+
+            const paddedCells = new Array(headers.length);
+            for (let cellIndex = 0; cellIndex < headers.length; cellIndex += 1) {
+              paddedCells[cellIndex] = cells[cellIndex] ?? "";
+            }
+
+            dataRows.push({
+              lineNumber: rowIndex + 2,
+              cells: paddedCells,
+            });
+          }
+
+          return {
+            delimiter: delimiter,
+            headers: headers,
+            headerIndex: buildHeaderIndex(headers),
+            rows: dataRows,
+            warnings: headers.length > baseHeaders.length
+              ? [
+                  "Found rows longer than the header. Added helper columns: " +
+                    headers.slice(baseHeaders.length).join(", "),
+                ]
+              : [],
+          };
+        }
+
+        function buildDisplayColumns(leftHeaders, rightHeaders) {
+          const result = leftHeaders.slice();
+          const seen = new Set(result);
+          for (let index = 0; index < rightHeaders.length; index += 1) {
+            const header = rightHeaders[index];
+            if (!seen.has(header)) {
+              result.push(header);
+              seen.add(header);
+            }
+          }
+          return result;
+        }
+
+        function buildDisplayIndexes(parsed, displayColumns) {
+          return displayColumns.map(function (column) {
+            return parsed.headerIndex.has(column) ? parsed.headerIndex.get(column) : -1;
+          });
+        }
+
+        function buildCompareDisplayIndexes(displayColumns, keyColumns, excludedColumns) {
+          const keySet = new Set(keyColumns);
+          const excludedSet = new Set(excludedColumns);
+          const indexes = [];
+          for (let index = 0; index < displayColumns.length; index += 1) {
+            const column = displayColumns[index];
+            if (!keySet.has(column) && !excludedSet.has(column)) {
+              indexes.push(index);
+            }
+          }
+          return indexes;
+        }
+
+        function buildKeyColumnIndexes(displayColumns, keyColumns) {
+          const displayIndex = new Map();
+          for (let index = 0; index < displayColumns.length; index += 1) {
+            displayIndex.set(displayColumns[index], index);
+          }
+
+          const indexes = [];
+          for (let index = 0; index < keyColumns.length; index += 1) {
+            const columnIndex = displayIndex.get(keyColumns[index]);
+            if (typeof columnIndex === "number") {
+              indexes.push(columnIndex);
+            }
+          }
+          return indexes;
+        }
+
+        function buildAllDisplayIndexes(length) {
+          return Array.from({ length: length }, function (_, index) {
+            return index;
+          });
+        }
+
+        function buildHeaderDiff(leftHeaders, rightHeaders, excludedColumns) {
+          const excludedSet = new Set(excludedColumns);
+          const leftSet = new Set(leftHeaders);
+          const rightSet = new Set(rightHeaders);
+          return {
+            onlyLeft: leftHeaders.filter(function (header) {
+              return !rightSet.has(header) && !excludedSet.has(header);
+            }),
+            onlyRight: rightHeaders.filter(function (header) {
+              return !leftSet.has(header) && !excludedSet.has(header);
+            }),
+          };
+        }
+
+        function getDisplayValue(parsed, rowIndex, displayIndexes, displayIndex) {
+          if (rowIndex === null || rowIndex === undefined) {
+            return "";
+          }
+          const row = parsed.rows[rowIndex];
+          if (!row) {
+            return "";
+          }
+          const sourceIndex = displayIndexes[displayIndex];
+          return sourceIndex === -1 ? "" : row.cells[sourceIndex] ?? "";
+        }
+
+        function buildDisplayCells(parsed, rowIndex, displayIndexes) {
+          if (rowIndex === null || rowIndex === undefined) {
+            return null;
+          }
+          const row = parsed.rows[rowIndex];
+          if (!row) {
+            return null;
+          }
+
+          const cells = new Array(displayIndexes.length);
+          for (let index = 0; index < displayIndexes.length; index += 1) {
+            const sourceIndex = displayIndexes[index];
+            cells[index] = sourceIndex === -1 ? "" : row.cells[sourceIndex] ?? "";
+          }
+          return cells;
+        }
+
+        function makeKeyId(parsed, rowIndex, keyColumns) {
+          const row = parsed.rows[rowIndex];
+          return keyColumns.map(function (column) {
+            const sourceIndex = parsed.headerIndex.get(column);
+            return sourceIndex === undefined ? "" : row.cells[sourceIndex] ?? "";
+          }).join("\u001f");
+        }
+
+        function makeSignature(parsed, rowIndex, displayIndexes, compareDisplayIndexes) {
+          const row = parsed.rows[rowIndex];
+          const parts = new Array(compareDisplayIndexes.length);
+          for (let index = 0; index < compareDisplayIndexes.length; index += 1) {
+            const displayIndex = compareDisplayIndexes[index];
+            const sourceIndex = displayIndexes[displayIndex];
+            parts[index] = sourceIndex === -1 ? "" : row.cells[sourceIndex] ?? "";
+          }
+          return parts.join("\u001f");
+        }
+
+        function renderKeyLabel(parsed, rowIndex, keyColumns) {
+          const row = parsed.rows[rowIndex];
+          return keyColumns.map(function (column) {
+            const sourceIndex = parsed.headerIndex.get(column);
+            const value = sourceIndex === undefined ? "" : row.cells[sourceIndex] ?? "";
+            return column + "=" + JSON.stringify(value);
+          }).join(", ");
+        }
+
+        function summarizeRows(rows) {
+          const summary = {
+            unchanged: 0,
+            modified: 0,
+            added: 0,
+            removed: 0,
+          };
+          for (let index = 0; index < rows.length; index += 1) {
+            summary[rows[index].status] += 1;
+          }
+          return summary;
+        }
+
+        function makeDiffRow(
+          leftParsed,
+          rightParsed,
+          leftRowIndex,
+          rightRowIndex,
+          label,
+          compareDisplayIndexes,
+          leftDisplayIndexes,
+          rightDisplayIndexes,
+          allDisplayIndexes,
+        ) {
+          let status = "unchanged";
+          const changedColumnIndexes = [];
+
+          if (leftRowIndex !== null && rightRowIndex !== null) {
+            for (let index = 0; index < compareDisplayIndexes.length; index += 1) {
+              const displayIndex = compareDisplayIndexes[index];
+              if (
+                getDisplayValue(leftParsed, leftRowIndex, leftDisplayIndexes, displayIndex) !==
+                getDisplayValue(rightParsed, rightRowIndex, rightDisplayIndexes, displayIndex)
+              ) {
+                changedColumnIndexes.push(displayIndex);
+              }
+            }
+            if (changedColumnIndexes.length) {
+              status = "modified";
+            }
+          } else if (leftRowIndex !== null) {
+            status = "removed";
+            for (let index = 0; index < allDisplayIndexes.length; index += 1) {
+              changedColumnIndexes.push(allDisplayIndexes[index]);
+            }
+          } else {
+            status = "added";
+            for (let index = 0; index < allDisplayIndexes.length; index += 1) {
+              changedColumnIndexes.push(allDisplayIndexes[index]);
+            }
+          }
+
+          return {
+            status: status,
+            label: label,
+            leftRowIndex: leftRowIndex,
+            rightRowIndex: rightRowIndex,
+            changedColumnIndexes: changedColumnIndexes,
+          };
+        }
+
+        function compareByLine(leftParsed, rightParsed, excludedColumns) {
+          const displayColumns = buildDisplayColumns(leftParsed.headers, rightParsed.headers);
+          const leftDisplayIndexes = buildDisplayIndexes(leftParsed, displayColumns);
+          const rightDisplayIndexes = buildDisplayIndexes(rightParsed, displayColumns);
+          const keyColumns = [];
+          const keyColumnIndexes = [];
+          const compareDisplayIndexes = buildCompareDisplayIndexes(displayColumns, keyColumns, excludedColumns);
+          const allDisplayIndexes = buildAllDisplayIndexes(displayColumns.length);
+          const maxRows = Math.max(leftParsed.rows.length, rightParsed.rows.length);
+          const rows = [];
+
+          for (let index = 0; index < maxRows; index += 1) {
+            rows.push(
+              makeDiffRow(
+                leftParsed,
+                rightParsed,
+                index < leftParsed.rows.length ? index : null,
+                index < rightParsed.rows.length ? index : null,
+                "line " + (index + 2),
+                compareDisplayIndexes,
+                leftDisplayIndexes,
+                rightDisplayIndexes,
+                allDisplayIndexes,
+              ),
+            );
+          }
+
+          return finalizeComparison({
+            mode: "line",
+            keyColumns: keyColumns,
+            keyColumnIndexes: keyColumnIndexes,
+            excludedColumns: excludedColumns.slice(),
+            displayColumns: displayColumns,
+            leftDisplayIndexes: leftDisplayIndexes,
+            rightDisplayIndexes: rightDisplayIndexes,
+            compareDisplayIndexes: compareDisplayIndexes,
+            rows: rows,
+            headerDiff: buildHeaderDiff(leftParsed.headers, rightParsed.headers, excludedColumns),
+            duplicateKeys: { left: 0, right: 0 },
+            delimiter: leftParsed.delimiter,
+          });
+        }
+
+        function collectExactMatches(
+          leftRows,
+          rightRows,
+          leftParsed,
+          rightParsed,
+          leftDisplayIndexes,
+          rightDisplayIndexes,
+          compareDisplayIndexes,
+        ) {
+          const buckets = new Map();
+
+          for (let index = 0; index < leftRows.length; index += 1) {
+            const rowIndex = leftRows[index];
+            const signature = makeSignature(
+              leftParsed,
+              rowIndex,
+              leftDisplayIndexes,
+              compareDisplayIndexes,
+            );
+            const bucket = buckets.get(signature) || { rows: [], nextIndex: 0 };
+            bucket.rows.push(rowIndex);
+            buckets.set(signature, bucket);
+          }
+
+          const matchedPairs = [];
+          const matchedLeft = new Set();
+          const matchedRight = new Set();
+
+          for (let index = 0; index < rightRows.length; index += 1) {
+            const rowIndex = rightRows[index];
+            const signature = makeSignature(
+              rightParsed,
+              rowIndex,
+              rightDisplayIndexes,
+              compareDisplayIndexes,
+            );
+            const bucket = buckets.get(signature);
+            if (bucket && bucket.nextIndex < bucket.rows.length) {
+              const leftRowIndex = bucket.rows[bucket.nextIndex];
+              bucket.nextIndex += 1;
+              matchedPairs.push([leftRowIndex, rowIndex]);
+              matchedLeft.add(leftRowIndex);
+              matchedRight.add(rowIndex);
+            }
+          }
+
+          return {
+            matchedPairs: matchedPairs,
+            leftRemaining: leftRows.filter(function (rowIndex) {
+              return !matchedLeft.has(rowIndex);
+            }),
+            rightRemaining: rightRows.filter(function (rowIndex) {
+              return !matchedRight.has(rowIndex);
+            }),
+          };
+        }
+
+        function pairRemainingRows(
+          leftRows,
+          rightRows,
+          leftParsed,
+          rightParsed,
+          leftDisplayIndexes,
+          rightDisplayIndexes,
+          compareDisplayIndexes,
+        ) {
+          function sortRows(rows, parsed, displayIndexes) {
+            return rows
+              .map(function (rowIndex) {
+                return {
+                  rowIndex: rowIndex,
+                  signature: makeSignature(parsed, rowIndex, displayIndexes, compareDisplayIndexes),
+                  lineNumber: parsed.rows[rowIndex].lineNumber,
+                };
+              })
+              .sort(function (entryA, entryB) {
+                if (entryA.signature === entryB.signature) {
+                  return entryA.lineNumber - entryB.lineNumber;
+                }
+                return entryA.signature.localeCompare(entryB.signature);
+              })
+              .map(function (entry) {
+                return entry.rowIndex;
+              });
+          }
+
+          const leftSorted = sortRows(leftRows, leftParsed, leftDisplayIndexes);
+          const rightSorted = sortRows(rightRows, rightParsed, rightDisplayIndexes);
+          const pairCount = Math.min(leftSorted.length, rightSorted.length);
+          const matchedPairs = [];
+          const matchedLeft = new Set();
+          const matchedRight = new Set();
+
+          for (let index = 0; index < pairCount; index += 1) {
+            matchedPairs.push([leftSorted[index], rightSorted[index]]);
+            matchedLeft.add(leftSorted[index]);
+            matchedRight.add(rightSorted[index]);
+          }
+
+          return {
+            matchedPairs: matchedPairs,
+            leftOnly: leftRows.filter(function (rowIndex) {
+              return !matchedLeft.has(rowIndex);
+            }),
+            rightOnly: rightRows.filter(function (rowIndex) {
+              return !matchedRight.has(rowIndex);
+            }),
+          };
+        }
+
+        function compareByKey(leftParsed, rightParsed, keyColumns, excludedColumns) {
+          const displayColumns = buildDisplayColumns(leftParsed.headers, rightParsed.headers);
+          const leftDisplayIndexes = buildDisplayIndexes(leftParsed, displayColumns);
+          const rightDisplayIndexes = buildDisplayIndexes(rightParsed, displayColumns);
+          const keyColumnIndexes = buildKeyColumnIndexes(displayColumns, keyColumns);
+          const compareDisplayIndexes = buildCompareDisplayIndexes(displayColumns, keyColumns, excludedColumns);
+          const allDisplayIndexes = buildAllDisplayIndexes(displayColumns.length);
+          const leftGroups = new Map();
+          const rightGroups = new Map();
+          const keyOrder = [];
+          const orderedKeys = new Set();
+
+          function register(map, parsed, rowIndex) {
+            const keyId = makeKeyId(parsed, rowIndex, keyColumns);
+            if (!map.has(keyId)) {
+              map.set(keyId, []);
+              if (!orderedKeys.has(keyId)) {
+                orderedKeys.add(keyId);
+                keyOrder.push(keyId);
+              }
+            }
+            map.get(keyId).push(rowIndex);
+          }
+
+          for (let index = 0; index < leftParsed.rows.length; index += 1) {
+            register(leftGroups, leftParsed, index);
+          }
+          for (let index = 0; index < rightParsed.rows.length; index += 1) {
+            register(rightGroups, rightParsed, index);
+          }
+
+          const rows = [];
+          let leftDuplicateKeys = 0;
+          let rightDuplicateKeys = 0;
+
+          leftGroups.forEach(function (groupRows) {
+            if (groupRows.length > 1) {
+              leftDuplicateKeys += 1;
+            }
+          });
+          rightGroups.forEach(function (groupRows) {
+            if (groupRows.length > 1) {
+              rightDuplicateKeys += 1;
+            }
+          });
+
+          for (let keyIndex = 0; keyIndex < keyOrder.length; keyIndex += 1) {
+            const keyId = keyOrder[keyIndex];
+            const leftGroup = leftGroups.get(keyId) || [];
+            const rightGroup = rightGroups.get(keyId) || [];
+
+            if (!leftGroup.length) {
+              for (let index = 0; index < rightGroup.length; index += 1) {
+                rows.push(
+                  makeDiffRow(
+                    leftParsed,
+                    rightParsed,
+                    null,
+                    rightGroup[index],
+                    renderKeyLabel(rightParsed, rightGroup[index], keyColumns),
+                    compareDisplayIndexes,
+                    leftDisplayIndexes,
+                    rightDisplayIndexes,
+                    allDisplayIndexes,
+                  ),
+                );
+              }
+              continue;
+            }
+
+            if (!rightGroup.length) {
+              for (let index = 0; index < leftGroup.length; index += 1) {
+                rows.push(
+                  makeDiffRow(
+                    leftParsed,
+                    rightParsed,
+                    leftGroup[index],
+                    null,
+                    renderKeyLabel(leftParsed, leftGroup[index], keyColumns),
+                    compareDisplayIndexes,
+                    leftDisplayIndexes,
+                    rightDisplayIndexes,
+                    allDisplayIndexes,
+                  ),
+                );
+              }
+              continue;
+            }
+
+            const exactMatches = collectExactMatches(
+              leftGroup,
+              rightGroup,
+              leftParsed,
+              rightParsed,
+              leftDisplayIndexes,
+              rightDisplayIndexes,
+              compareDisplayIndexes,
+            );
+
+            for (let index = 0; index < exactMatches.matchedPairs.length; index += 1) {
+              const pair = exactMatches.matchedPairs[index];
+              rows.push(
+                makeDiffRow(
+                  leftParsed,
+                  rightParsed,
+                  pair[0],
+                  pair[1],
+                  renderKeyLabel(leftParsed, pair[0], keyColumns),
+                  compareDisplayIndexes,
+                  leftDisplayIndexes,
+                  rightDisplayIndexes,
+                  allDisplayIndexes,
+                ),
+              );
+            }
+
+            const pairedRemainders = pairRemainingRows(
+              exactMatches.leftRemaining,
+              exactMatches.rightRemaining,
+              leftParsed,
+              rightParsed,
+              leftDisplayIndexes,
+              rightDisplayIndexes,
+              compareDisplayIndexes,
+            );
+
+            for (let index = 0; index < pairedRemainders.matchedPairs.length; index += 1) {
+              const pair = pairedRemainders.matchedPairs[index];
+              rows.push(
+                makeDiffRow(
+                  leftParsed,
+                  rightParsed,
+                  pair[0],
+                  pair[1],
+                  renderKeyLabel(leftParsed, pair[0], keyColumns),
+                  compareDisplayIndexes,
+                  leftDisplayIndexes,
+                  rightDisplayIndexes,
+                  allDisplayIndexes,
+                ),
+              );
+            }
+
+            for (let index = 0; index < pairedRemainders.leftOnly.length; index += 1) {
+              const leftRowIndex = pairedRemainders.leftOnly[index];
+              rows.push(
+                makeDiffRow(
+                  leftParsed,
+                  rightParsed,
+                  leftRowIndex,
+                  null,
+                  renderKeyLabel(leftParsed, leftRowIndex, keyColumns),
+                  compareDisplayIndexes,
+                  leftDisplayIndexes,
+                  rightDisplayIndexes,
+                  allDisplayIndexes,
+                ),
+              );
+            }
+
+            for (let index = 0; index < pairedRemainders.rightOnly.length; index += 1) {
+              const rightRowIndex = pairedRemainders.rightOnly[index];
+              rows.push(
+                makeDiffRow(
+                  leftParsed,
+                  rightParsed,
+                  null,
+                  rightRowIndex,
+                  renderKeyLabel(rightParsed, rightRowIndex, keyColumns),
+                  compareDisplayIndexes,
+                  leftDisplayIndexes,
+                  rightDisplayIndexes,
+                  allDisplayIndexes,
+                ),
+              );
+            }
+          }
+
+          return finalizeComparison({
+            mode: "key",
+            keyColumns: keyColumns.slice(),
+            keyColumnIndexes: keyColumnIndexes,
+            excludedColumns: excludedColumns.slice(),
+            displayColumns: displayColumns,
+            leftDisplayIndexes: leftDisplayIndexes,
+            rightDisplayIndexes: rightDisplayIndexes,
+            compareDisplayIndexes: compareDisplayIndexes,
+            rows: rows,
+            headerDiff: buildHeaderDiff(leftParsed.headers, rightParsed.headers, excludedColumns),
+            duplicateKeys: {
+              left: leftDuplicateKeys,
+              right: rightDuplicateKeys,
+            },
+            delimiter: leftParsed.delimiter,
+          });
+        }
+
+        function finalizeComparison(comparison) {
+          comparison.counts = summarizeRows(comparison.rows);
+          comparison.changedRowIndexes = comparison.rows
+            .map(function (row, index) {
+              return row.status === "unchanged" ? null : index;
+            })
+            .filter(function (index) {
+              return index !== null;
+            });
+          return comparison;
+        }
+
+        function csvEscape(value, delimiter) {
+          const text = String(value ?? "");
+          if (
+            text.includes('"') ||
+            text.includes("\n") ||
+            text.includes("\r") ||
+            text.includes(delimiter)
+          ) {
+            return '"' + text.replaceAll('"', '""') + '"';
+          }
+          return text;
+        }
+
+        function buildCsvContent(rows, delimiter) {
+          return rows
+            .map(function (row) {
+              return row.map(function (cell) {
+                return csvEscape(cell, delimiter);
+              }).join(delimiter);
+            })
+            .join("\r\n");
+        }
+      `;
+
+      const workerUrl = URL.createObjectURL(
+        new Blob([workerSource], { type: "text/javascript" }),
+      );
+      const comparisonWorker = new Worker(workerUrl);
+      URL.revokeObjectURL(workerUrl);
+
+      let workerRequestId = 0;
+      const pendingWorkerCalls = new Map();
+
+      comparisonWorker.addEventListener("message", (event) => {
+        const { requestId, ok, result, error } = event.data || {};
+        const pendingCall = pendingWorkerCalls.get(requestId);
+        if (!pendingCall) {
+          return;
+        }
+        pendingWorkerCalls.delete(requestId);
+        if (ok) {
+          pendingCall.resolve(result);
+        } else {
+          pendingCall.reject(new Error(error || "Worker request failed."));
+        }
+      });
+
+      function callWorker(type, payload) {
+        const requestId = ++workerRequestId;
+        return new Promise((resolve, reject) => {
+          pendingWorkerCalls.set(requestId, { resolve, reject });
+          comparisonWorker.postMessage({ requestId, type, payload });
+        });
+      }
 
       function escapeHtml(value) {
         return String(value)
@@ -714,137 +1919,9 @@
           .replaceAll("'", "&#39;");
       }
 
-      function normalizeHeader(header, index) {
-        const raw = String(header ?? "");
-        const clean = index === 0 ? raw.replace(/^\uFEFF/, "") : raw;
-        return clean.length ? clean : `column_${index + 1}`;
-      }
-
-      function parseCsvText(text, delimiter, ignoreQuotes) {
-        const rawSource = String(text ?? "");
-        const source = ignoreQuotes
-          ? rawSource.replaceAll('"', "").replaceAll("'", "")
-          : rawSource;
-        if (!source.trim()) {
-          throw new Error("CSV is empty.");
-        }
-
-        const rows = [];
-        let currentRow = [];
-        let currentCell = "";
-        let inQuotes = false;
-
-        function pushCell() {
-          currentRow.push(currentCell);
-          currentCell = "";
-        }
-
-        function pushRow() {
-          rows.push(currentRow);
-          currentRow = [];
-        }
-
-        for (let index = 0; index < source.length; index += 1) {
-          const char = source[index];
-
-          if (inQuotes) {
-            if (char === '"') {
-              if (source[index + 1] === '"') {
-                currentCell += '"';
-                index += 1;
-              } else {
-                inQuotes = false;
-              }
-            } else {
-              currentCell += char;
-            }
-            continue;
-          }
-
-          if (char === '"') {
-            inQuotes = true;
-          } else if (char === delimiter) {
-            pushCell();
-          } else if (char === "\n") {
-            pushCell();
-            pushRow();
-          } else if (char === "\r") {
-            pushCell();
-            pushRow();
-            if (source[index + 1] === "\n") {
-              index += 1;
-            }
-          } else {
-            currentCell += char;
-          }
-        }
-
-        if (inQuotes) {
-          throw new Error(
-            'A quoted value is not closed. Check for a missing closing double quote (").',
-          );
-        }
-
-        pushCell();
-        pushRow();
-
-        while (
-          rows.length &&
-          rows[rows.length - 1].length === 1 &&
-          rows[rows.length - 1][0] === ""
-        ) {
-          rows.pop();
-        }
-
-        if (!rows.length) {
-          throw new Error("CSV has no data.");
-        }
-
-        const baseHeaders = rows[0].map((header, index) =>
-          normalizeHeader(header, index),
-        );
-        const dataMatrix = rows.slice(1);
-        const maxColumns = Math.max(
-          baseHeaders.length,
-          ...dataMatrix.map((row) => row.length),
-        );
-        const headers = [...baseHeaders];
-
-        for (let index = headers.length; index < maxColumns; index += 1) {
-          headers.push(`__extra_${index - baseHeaders.length + 1}`);
-        }
-
-        const dataRows = dataMatrix
-          .filter((row) => row.some((cell) => String(cell ?? "").length))
-          .map((cells, rowIndex) => {
-            const paddedCells = Array.from(
-              { length: headers.length },
-              (_, cellIndex) => cells[cellIndex] ?? "",
-            );
-            const values = {};
-            headers.forEach((header, headerIndex) => {
-              values[header] = paddedCells[headerIndex];
-            });
-            return {
-              id: `row-${rowIndex}`,
-              lineNumber: rowIndex + 2,
-              values,
-            };
-          });
-
-        return {
-          delimiter,
-          headers,
-          rows: dataRows,
-          warnings:
-            headers.length > baseHeaders.length
-              ? [
-                  `Found rows longer than the header. Added helper columns: ${headers
-                    .slice(baseHeaders.length)
-                    .join(", ")}`,
-                ]
-              : [],
-        };
+      function buildCommonColumns(leftHeaders, rightHeaders) {
+        const rightSet = new Set(rightHeaders);
+        return leftHeaders.filter((header) => rightSet.has(header));
       }
 
       function buildDisplayColumns(leftHeaders, rightHeaders) {
@@ -859,351 +1936,198 @@
         return result;
       }
 
-      function buildCommonColumns(leftHeaders, rightHeaders) {
-        const rightSet = new Set(rightHeaders);
-        return leftHeaders.filter((header) => rightSet.has(header));
+      function measureTextSize(text) {
+        return new Blob([String(text ?? "")]).size;
       }
 
-      function makeKeyId(row, keyColumns) {
-        return keyColumns.map((column) => row.values[column] ?? "").join("\u001f");
+      function sanitizeFilePart(value, fallback) {
+        const clean = String(value ?? "")
+          .trim()
+          .replace(/\.[^.]+$/, "")
+          .replace(/[^a-zA-Z0-9._-]+/g, "_")
+          .replace(/^_+|_+$/g, "");
+        return clean || fallback;
       }
 
-      function makeSignature(row, columns) {
-        return columns.map((column) => row.values[column] ?? "").join("\u001f");
-      }
-
-      function renderKeyLabel(keyColumns, row) {
-        return keyColumns
-          .map((column) => `${column}=${JSON.stringify(row.values[column] ?? "")}`)
-          .join(", ");
-      }
-
-      function makeDiffRow({ leftRow, rightRow, label, displayColumns, keyColumns }) {
-        let status = "unchanged";
-        const changedColumns = [];
-
-        if (leftRow && rightRow) {
-          displayColumns.forEach((column) => {
-            const leftValue = leftRow.values[column] ?? "";
-            const rightValue = rightRow.values[column] ?? "";
-            if (leftValue !== rightValue) {
-              changedColumns.push(column);
-            }
-          });
-          if (changedColumns.length) {
-            status = "modified";
-          }
-        } else if (leftRow) {
-          status = "removed";
-          changedColumns.push(...displayColumns);
-        } else {
-          status = "added";
-          changedColumns.push(...displayColumns);
-        }
-
-        return {
-          status,
-          label,
-          leftRow,
-          rightRow,
-          leftLine: leftRow ? leftRow.lineNumber : null,
-          rightLine: rightRow ? rightRow.lineNumber : null,
-          changedColumns,
-          keyColumns,
-        };
-      }
-
-      function summarizeRows(diffRows) {
-        const summary = {
-          unchanged: 0,
-          modified: 0,
-          added: 0,
-          removed: 0,
-        };
-
-        diffRows.forEach((row) => {
-          summary[row.status] += 1;
-        });
-
-        return summary;
-      }
-
-      function compareByLine(leftParsed, rightParsed) {
-        const displayColumns = buildDisplayColumns(leftParsed.headers, rightParsed.headers);
-        const maxRows = Math.max(leftParsed.rows.length, rightParsed.rows.length);
-        const rows = [];
-
-        for (let index = 0; index < maxRows; index += 1) {
-          rows.push(
-            makeDiffRow({
-              leftRow: leftParsed.rows[index] ?? null,
-              rightRow: rightParsed.rows[index] ?? null,
-              label: `line ${index + 2}`,
-              displayColumns,
-              keyColumns: [],
-            }),
-          );
-        }
-
-        return {
-          mode: "line",
-          keyColumns: [],
-          displayColumns,
-          rows,
-          counts: summarizeRows(rows),
-          headerDiff: {
-            onlyLeft: leftParsed.headers.filter(
-              (header) => !rightParsed.headers.includes(header),
-            ),
-            onlyRight: rightParsed.headers.filter(
-              (header) => !leftParsed.headers.includes(header),
-            ),
-          },
-          duplicateKeys: {
-            left: 0,
-            right: 0,
-          },
-          delimiter: state.delimiter,
-        };
-      }
-
-      function collectExactMatches(leftRows, rightRows, compareColumns) {
-        const buckets = new Map();
-        leftRows.forEach((row) => {
-          const signature = makeSignature(row, compareColumns);
-          const bucket = buckets.get(signature) ?? [];
-          bucket.push(row);
-          buckets.set(signature, bucket);
-        });
-
-        const matchedPairs = [];
-        const matchedLeftIds = new Set();
-        const matchedRightIds = new Set();
-
-        rightRows.forEach((row) => {
-          const signature = makeSignature(row, compareColumns);
-          const bucket = buckets.get(signature);
-          if (bucket && bucket.length) {
-            const leftRow = bucket.shift();
-            matchedPairs.push({ leftRow, rightRow: row });
-            matchedLeftIds.add(leftRow.id);
-            matchedRightIds.add(row.id);
-          }
-        });
-
-        return {
-          matchedPairs,
-          leftRemaining: leftRows.filter((row) => !matchedLeftIds.has(row.id)),
-          rightRemaining: rightRows.filter((row) => !matchedRightIds.has(row.id)),
-        };
-      }
-
-      function pairRemainingRows(leftRows, rightRows, compareColumns) {
-        const sorter = (rowA, rowB) => {
-          const signatureA = makeSignature(rowA, compareColumns);
-          const signatureB = makeSignature(rowB, compareColumns);
-          if (signatureA === signatureB) {
-            return rowA.lineNumber - rowB.lineNumber;
-          }
-          return signatureA.localeCompare(signatureB);
-        };
-
-        const leftSorted = [...leftRows].sort(sorter);
-        const rightSorted = [...rightRows].sort(sorter);
-        const pairCount = Math.min(leftSorted.length, rightSorted.length);
-        const matchedPairs = [];
-        const matchedLeftIds = new Set();
-        const matchedRightIds = new Set();
-
-        for (let index = 0; index < pairCount; index += 1) {
-          matchedPairs.push({
-            leftRow: leftSorted[index],
-            rightRow: rightSorted[index],
-          });
-          matchedLeftIds.add(leftSorted[index].id);
-          matchedRightIds.add(rightSorted[index].id);
-        }
-
-        return {
-          matchedPairs,
-          leftOnly: leftRows.filter((row) => !matchedLeftIds.has(row.id)),
-          rightOnly: rightRows.filter((row) => !matchedRightIds.has(row.id)),
-        };
-      }
-
-      function compareByKey(leftParsed, rightParsed, keyColumns) {
-        const displayColumns = buildDisplayColumns(leftParsed.headers, rightParsed.headers);
-        const compareColumns = displayColumns.filter(
-          (column) => !keyColumns.includes(column),
+      function getTimestampStamp() {
+        const now = new Date();
+        const pad = (value) => String(value).padStart(2, "0");
+        return (
+          `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_` +
+          `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
         );
-        const leftGroups = new Map();
-        const rightGroups = new Map();
-        const keyOrder = [];
-        const orderedKeys = new Set();
+      }
 
-        const register = (map, row) => {
-          const keyId = makeKeyId(row, keyColumns);
-          if (!map.has(keyId)) {
-            map.set(keyId, []);
-            if (!orderedKeys.has(keyId)) {
-              keyOrder.push(keyId);
-              orderedKeys.add(keyId);
-            }
-          }
-          map.get(keyId).push(row);
-        };
+      function buildExportBaseName() {
+        const leftName = sanitizeFilePart(state.left.fileName, "left");
+        const rightName = sanitizeFilePart(state.right.fileName, "right");
+        return `${leftName}__vs__${rightName}__${getTimestampStamp()}`;
+      }
 
-        leftParsed.rows.forEach((row) => register(leftGroups, row));
-        rightParsed.rows.forEach((row) => register(rightGroups, row));
+      function downloadTextFile(content, fileName) {
+        const blob = new Blob([`\uFEFF${content}`], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
 
-        const rows = [];
-        let leftDuplicateKeys = 0;
-        let rightDuplicateKeys = 0;
-
-        leftGroups.forEach((groupRows) => {
-          if (groupRows.length > 1) {
-            leftDuplicateKeys += 1;
-          }
-        });
-        rightGroups.forEach((groupRows) => {
-          if (groupRows.length > 1) {
-            rightDuplicateKeys += 1;
-          }
-        });
-
-        keyOrder.forEach((keyId) => {
-          const leftGroup = leftGroups.get(keyId) ?? [];
-          const rightGroup = rightGroups.get(keyId) ?? [];
-
-          if (!leftGroup.length) {
-            rightGroup.forEach((rightRow) => {
-              rows.push(
-                makeDiffRow({
-                  leftRow: null,
-                  rightRow,
-                  label: renderKeyLabel(keyColumns, rightRow),
-                  displayColumns,
-                  keyColumns,
-                }),
-              );
-            });
-            return;
-          }
-
-          if (!rightGroup.length) {
-            leftGroup.forEach((leftRow) => {
-              rows.push(
-                makeDiffRow({
-                  leftRow,
-                  rightRow: null,
-                  label: renderKeyLabel(keyColumns, leftRow),
-                  displayColumns,
-                  keyColumns,
-                }),
-              );
-            });
-            return;
-          }
-
-          const exactMatchResult = collectExactMatches(
-            leftGroup,
-            rightGroup,
-            compareColumns,
-          );
-
-          exactMatchResult.matchedPairs.forEach(({ leftRow, rightRow }) => {
-            rows.push(
-              makeDiffRow({
-                leftRow,
-                rightRow,
-                label: renderKeyLabel(keyColumns, leftRow),
-                displayColumns,
-                keyColumns,
-              }),
-            );
-          });
-
-          const pairedRemainders = pairRemainingRows(
-            exactMatchResult.leftRemaining,
-            exactMatchResult.rightRemaining,
-            compareColumns,
-          );
-
-          pairedRemainders.matchedPairs.forEach(({ leftRow, rightRow }) => {
-            rows.push(
-              makeDiffRow({
-                leftRow,
-                rightRow,
-                label: renderKeyLabel(keyColumns, leftRow),
-                displayColumns,
-                keyColumns,
-              }),
-            );
-          });
-
-          pairedRemainders.leftOnly.forEach((leftRow) => {
-            rows.push(
-              makeDiffRow({
-                leftRow,
-                rightRow: null,
-                label: renderKeyLabel(keyColumns, leftRow),
-                displayColumns,
-                keyColumns,
-              }),
-            );
-          });
-
-          pairedRemainders.rightOnly.forEach((rightRow) => {
-            rows.push(
-              makeDiffRow({
-                leftRow: null,
-                rightRow,
-                label: renderKeyLabel(keyColumns, rightRow),
-                displayColumns,
-                keyColumns,
-              }),
-            );
-          });
-        });
+      function getSideDom(sideName) {
+        if (sideName === "left") {
+          return {
+            editor: dom.leftEditor,
+            errorBox: dom.leftError,
+            note: dom.leftNote,
+            editButton: dom.leftEditButton,
+            applyButton: dom.leftApplyButton,
+            hideButton: dom.leftHideButton,
+            metaFile: dom.leftMetaFile,
+            metaDelimiter: dom.leftMetaDelimiter,
+            metaColumns: dom.leftMetaColumns,
+            metaRows: dom.leftMetaRows,
+          };
+        }
 
         return {
-          mode: "key",
-          keyColumns,
-          displayColumns,
-          rows,
-          counts: summarizeRows(rows),
-          headerDiff: {
-            onlyLeft: leftParsed.headers.filter(
-              (header) => !rightParsed.headers.includes(header),
-            ),
-            onlyRight: rightParsed.headers.filter(
-              (header) => !leftParsed.headers.includes(header),
-            ),
-          },
-          duplicateKeys: {
-            left: leftDuplicateKeys,
-            right: rightDuplicateKeys,
-          },
-          delimiter: state.delimiter,
+          editor: dom.rightEditor,
+          errorBox: dom.rightError,
+          note: dom.rightNote,
+          editButton: dom.rightEditButton,
+          applyButton: dom.rightApplyButton,
+          hideButton: dom.rightHideButton,
+          metaFile: dom.rightMetaFile,
+          metaDelimiter: dom.rightMetaDelimiter,
+          metaColumns: dom.rightMetaColumns,
+          metaRows: dom.rightMetaRows,
         };
       }
 
-      function renderMeta(sideName) {
-        const side = state[sideName];
-        const parsed = side.parsed;
-        const metaFile = sideName === "left" ? dom.leftMetaFile : dom.rightMetaFile;
-        const metaDelimiter =
-          sideName === "left" ? dom.leftMetaDelimiter : dom.rightMetaDelimiter;
-        const metaColumns =
-          sideName === "left" ? dom.leftMetaColumns : dom.rightMetaColumns;
-        const metaRows = sideName === "left" ? dom.leftMetaRows : dom.rightMetaRows;
-        const errorBox = sideName === "left" ? dom.leftError : dom.rightError;
+      function hasDirtyEdits() {
+        return state.left.isDirty || state.right.isDirty;
+      }
 
-        metaFile.textContent = side.fileName || "Not loaded";
-        metaDelimiter.textContent = parsed ? JSON.stringify(parsed.delimiter) : "—";
-        metaColumns.textContent = parsed ? String(parsed.headers.length) : "—";
-        metaRows.textContent = parsed ? String(parsed.rows.length) : "—";
-        errorBox.textContent = side.error || (parsed?.warnings?.[0] ?? "");
+      function canCompare() {
+        return (
+          state.left.hasParsed &&
+          state.right.hasParsed &&
+          !state.left.error &&
+          !state.right.error &&
+          !hasDirtyEdits() &&
+          !state.isParsing &&
+          !state.isComparing &&
+          !state.isExporting
+        );
+      }
+
+      function defaultSummaryHtml() {
+        if (hasDirtyEdits()) {
+          return "<span>Apply pending source changes before comparing.</span>";
+        }
+        if (state.left.error || state.right.error) {
+          return "<span>Fix CSV parsing errors and apply valid CSV on both sides.</span>";
+        }
+        if (state.left.hasParsed && state.right.hasParsed) {
+          return "<span>CSV sources are ready. Click <strong>Compare</strong>.</span>";
+        }
+        if (state.left.hasParsed || state.right.hasParsed) {
+          return "<span>Load or apply a second CSV source, then click <strong>Compare</strong>.</span>";
+        }
+        return "<span>Load two CSV files and click <strong>Compare</strong>.</span>";
+      }
+
+      function setSummaryText(text) {
+        dom.summaryBar.innerHTML = `<span>${escapeHtml(text)}</span>`;
+      }
+
+      function renderDetailHint(columnName) {
+        dom.detailBar.innerHTML = columnName
+          ? `<span><strong>Column:</strong> ${escapeHtml(columnName)}</span>`
+          : "<span>Click or focus a changed value to inspect its column.</span>";
+      }
+
+      function clearActiveChangedTokens() {
+        dom.diffBody
+          .querySelectorAll(".token.changed.is-active")
+          .forEach((node) => node.classList.remove("is-active"));
+      }
+
+      function resetDiffInspector() {
+        clearActiveChangedTokens();
+        renderDetailHint("");
+      }
+
+      function resetComparisonState(messageText, bodyText = "No diff rendered yet.") {
+        state.comparison = null;
+        state.currentSlice = null;
+        state.currentPage = 1;
+        state.isComparing = false;
+        state.compareVersion += 1;
+        state.sliceVersion += 1;
+        dom.summaryBar.innerHTML = messageText ? `<span>${escapeHtml(messageText)}</span>` : defaultSummaryHtml();
+        dom.schemaBar.innerHTML = "";
+        dom.diffBody.className = "diff-body empty";
+        dom.diffBody.textContent = bodyText;
+        resetDiffInspector();
+        updateExportAvailability();
+        updatePagerAvailability();
+        updateCompareAvailability();
+      }
+
+      function buildSideNote(sideName) {
+        const side = state[sideName];
+        if (side.isDirty) {
+          return "Unsaved changes are waiting in the editor. Click Apply changes to reparse this source.";
+        }
+        if (side.isEditorVisible) {
+          return side.isLarge
+            ? "Large source editing mode. Parsing runs only after Apply changes."
+            : "Editing is manual. Click Apply changes whenever you want to refresh metadata and diff inputs.";
+        }
+        if (side.hasSource && side.isLarge) {
+          return "Source loaded. The editor stays hidden by default to keep the diff responsive.";
+        }
+        if (side.hasSource) {
+          return "Source loaded. Open the editor only when you need to inspect or change raw CSV.";
+        }
+        return "Load a CSV file or open the editor to paste data.";
+      }
+
+      function renderSide(sideName) {
+        const side = state[sideName];
+        const sideDom = getSideDom(sideName);
+        const effectiveFileName = side.fileName || (side.draftText.trim() ? "Pasted CSV" : "Not loaded");
+
+        sideDom.metaFile.textContent = effectiveFileName;
+        sideDom.metaDelimiter.textContent = side.hasParsed ? JSON.stringify(side.delimiter) : "—";
+        sideDom.metaColumns.textContent = side.hasParsed ? String(side.headers.length) : "—";
+        sideDom.metaRows.textContent = side.hasParsed ? String(side.rowCount) : "—";
+        sideDom.errorBox.textContent = side.error || side.warning || "";
+        sideDom.note.textContent = buildSideNote(sideName);
+        sideDom.editButton.disabled = side.isEditorVisible || state.isParsing || state.isComparing;
+        sideDom.applyButton.disabled = !side.isDirty || state.isParsing || state.isComparing || state.isExporting;
+        sideDom.hideButton.hidden = !side.isEditorVisible;
+        sideDom.hideButton.disabled = state.isParsing || state.isComparing;
+
+        if (side.isEditorVisible) {
+          if (sideDom.editor.hidden) {
+            sideDom.editor.hidden = false;
+          }
+          if (sideDom.editor.value !== side.draftText) {
+            sideDom.editor.value = side.draftText;
+          }
+        } else {
+          sideDom.editor.hidden = true;
+          sideDom.editor.value = "";
+        }
+      }
+
+      function renderAllSides() {
+        renderSide("left");
+        renderSide("right");
       }
 
       function updateModeText() {
@@ -1214,11 +2138,16 @@
         dom.modeText.textContent = `Keyed by ${[...state.selectedKeys].join(", ")}`;
       }
 
-      function updateKeyPicker() {
-        const leftParsed = state.left.parsed;
-        const rightParsed = state.right.parsed;
+      function updateExcludeText() {
+        if (!state.excludedColumns.size) {
+          dom.excludeText.textContent = "No excluded columns";
+          return;
+        }
+        dom.excludeText.textContent = `Ignored: ${[...state.excludedColumns].join(", ")}`;
+      }
 
-        if (!leftParsed || !rightParsed) {
+      function updateKeyPicker() {
+        if (!state.left.hasParsed || !state.right.hasParsed) {
           state.selectedKeys.clear();
           dom.keyPicker.className = "key-picker is-empty";
           dom.keyPicker.textContent = "Load both CSV files to choose shared columns.";
@@ -1226,7 +2155,7 @@
           return;
         }
 
-        const commonColumns = buildCommonColumns(leftParsed.headers, rightParsed.headers);
+        const commonColumns = buildCommonColumns(state.left.headers, state.right.headers);
         state.selectedKeys.forEach((column) => {
           if (!commonColumns.includes(column)) {
             state.selectedKeys.delete(column);
@@ -1253,84 +2182,119 @@
             `;
           })
           .join("");
-
-        dom.keyPicker.querySelectorAll("input[type='checkbox']").forEach((checkbox) => {
-          checkbox.addEventListener("change", () => {
-            if (checkbox.checked) {
-              state.selectedKeys.add(checkbox.value);
-            } else {
-              state.selectedKeys.delete(checkbox.value);
-            }
-            updateModeText();
-            if (state.comparison) {
-              compareCurrentData();
-            }
-          });
-        });
-
         updateModeText();
       }
 
+      function updateExcludePicker() {
+        if (!state.left.hasParsed || !state.right.hasParsed) {
+          state.excludedColumns.clear();
+          dom.excludePicker.className = "key-picker is-empty";
+          dom.excludePicker.textContent = "Load both CSV files to choose columns to ignore in the diff.";
+          updateExcludeText();
+          return;
+        }
+
+        const availableColumns = buildDisplayColumns(state.left.headers, state.right.headers).filter(
+          (column) => !state.selectedKeys.has(column),
+        );
+
+        state.excludedColumns.forEach((column) => {
+          if (!availableColumns.includes(column)) {
+            state.excludedColumns.delete(column);
+          }
+        });
+
+        if (!availableColumns.length) {
+          state.excludedColumns.clear();
+          dom.excludePicker.className = "key-picker is-empty";
+          dom.excludePicker.textContent = "No comparable columns available.";
+          updateExcludeText();
+          return;
+        }
+
+        dom.excludePicker.className = "key-picker";
+        dom.excludePicker.innerHTML = availableColumns
+          .map((column) => {
+            const checked = state.excludedColumns.has(column) ? "checked" : "";
+            return `
+              <label class="key-option">
+                <input type="checkbox" value="${escapeHtml(column)}" ${checked} />
+                <span>${escapeHtml(column)}</span>
+              </label>
+            `;
+          })
+          .join("");
+        updateExcludeText();
+      }
+
       function updateCompareAvailability() {
-        const ready =
-          Boolean(state.left.parsed) &&
-          Boolean(state.right.parsed) &&
-          !state.left.error &&
-          !state.right.error;
-        dom.compareButton.disabled = !ready;
+        dom.compareButton.disabled = !canCompare();
+        dom.compareButton.textContent = state.isComparing ? "Comparing..." : COMPARE_BUTTON_LABEL;
       }
 
-      function clearComparisonIfInvalid() {
-        if (state.left.error || state.right.error || !state.left.parsed || !state.right.parsed) {
-          state.comparison = null;
-          dom.summaryBar.innerHTML =
-            '<span>Load two valid CSV files and click <strong>Compare</strong>.</span>';
-          dom.schemaBar.innerHTML = "";
-          dom.diffBody.className = "diff-body empty";
-          dom.diffBody.textContent = "No diff rendered yet.";
-          renderDetailHint("");
+      function visibleRowCount() {
+        if (!state.comparison) {
+          return 0;
         }
+        return dom.hideUnchanged.checked
+          ? state.comparison.changedRowCount
+          : state.comparison.totalRows;
       }
 
-      function scheduleParse(sideName) {
-        const side = state[sideName];
-        const editor = sideName === "left" ? dom.leftEditor : dom.rightEditor;
-        window.clearTimeout(side.debounceId);
-        side.debounceId = window.setTimeout(() => {
-          parseSide(sideName, editor.value);
-        }, 220);
-      }
-
-      function parseSide(sideName, rawText) {
-        const side = state[sideName];
-
-        try {
-          side.parsed = rawText.trim()
-            ? parseCsvText(rawText, state.delimiter, state.ignoreQuotes)
-            : null;
-          side.error = "";
-        } catch (error) {
-          side.parsed = null;
-          side.error = error instanceof Error ? error.message : "Failed to parse CSV.";
+      function updateExportAvailability() {
+        if (!state.comparison || state.comparison.changedRowCount === 0) {
+          dom.exportBar.hidden = true;
+          dom.exportNote.textContent = "";
+          dom.exportReviewButton.disabled = true;
+          dom.exportLeftButton.disabled = true;
+          dom.exportRightButton.disabled = true;
+          return;
         }
 
-        renderMeta(sideName);
-        updateKeyPicker();
-        updateCompareAvailability();
+        const visibleRows = visibleRowCount();
+        const leftRows = dom.hideUnchanged.checked
+          ? state.comparison.counts.modified + state.comparison.counts.removed
+          : state.comparison.totalRows - state.comparison.counts.added;
+        const rightRows = dom.hideUnchanged.checked
+          ? state.comparison.counts.modified + state.comparison.counts.added
+          : state.comparison.totalRows - state.comparison.counts.removed;
+        const disableButtons =
+          state.isComparing || state.isParsing || state.isExporting || hasDirtyEdits();
 
-        if (state.comparison && state.left.parsed && state.right.parsed && !side.error) {
-          compareCurrentData();
-        } else {
-          clearComparisonIfInvalid();
-        }
+        dom.exportBar.hidden = false;
+        dom.exportNote.textContent = `Export ${visibleRows} visible row(s) for manual review.`;
+        dom.exportReviewButton.disabled = visibleRows === 0 || disableButtons;
+        dom.exportLeftButton.disabled = leftRows === 0 || disableButtons;
+        dom.exportRightButton.disabled = rightRows === 0 || disableButtons;
       }
 
-      async function loadFile(sideName, file) {
-        const text = await file.text();
-        const editor = sideName === "left" ? dom.leftEditor : dom.rightEditor;
-        state[sideName].fileName = file.name;
-        editor.value = text;
-        parseSide(sideName, text);
+      function updatePagerAvailability() {
+        if (!state.comparison) {
+          dom.pagerBar.hidden = true;
+          dom.pageStatus.textContent = "";
+          dom.visibleStatus.textContent = "";
+          dom.prevPageButton.disabled = true;
+          dom.nextPageButton.disabled = true;
+          return;
+        }
+
+        dom.pagerBar.hidden = false;
+
+        if (!state.currentSlice) {
+          dom.pageStatus.textContent = "";
+          dom.visibleStatus.textContent = "";
+          dom.prevPageButton.disabled = true;
+          dom.nextPageButton.disabled = true;
+          return;
+        }
+
+        dom.pageStatus.textContent = `Page ${state.currentSlice.page} of ${state.currentSlice.pageCount}`;
+        dom.visibleStatus.textContent =
+          `Showing ${state.currentSlice.rows.length} of ${state.currentSlice.totalVisibleRows} visible rows`;
+        dom.prevPageButton.disabled =
+          state.currentSlice.page <= 1 || state.isComparing || state.isParsing;
+        dom.nextPageButton.disabled =
+          state.currentSlice.page >= state.currentSlice.pageCount || state.isComparing || state.isParsing;
       }
 
       function renderSummary(comparison) {
@@ -1367,20 +2331,125 @@
             `<span><strong>Duplicate keys:</strong> left ${comparison.duplicateKeys.left}, right ${comparison.duplicateKeys.right}</span>`,
           );
         }
+        if (comparison.excludedColumns.length) {
+          schemaParts.push(
+            `<span><strong>Ignored columns:</strong> ${escapeHtml(
+              comparison.excludedColumns.join(", "),
+            )}</span>`,
+          );
+        }
 
         dom.schemaBar.innerHTML = schemaParts.join("");
+        updateExportAvailability();
+        updatePagerAvailability();
       }
 
-      function renderDetailHint(columnName) {
-        dom.detailBar.innerHTML = columnName
-          ? `<span><strong>Column:</strong> ${escapeHtml(columnName)}</span>`
-          : "<span>Click or focus a changed value to inspect its column.</span>";
+      function renderLineMarkup(cells, comparison, changedSet, keySet, sideName) {
+        if (!cells) {
+          return "∅";
+        }
+
+        const parts = [];
+        comparison.displayColumns.forEach((column, index) => {
+          const classes = ["token"];
+          let tokenMarkup = "";
+
+          if (keySet.has(index)) {
+            classes.push("key");
+          }
+
+          if (changedSet.has(index)) {
+            classes.push("changed", sideName);
+            tokenMarkup =
+              `<span class="${classes.join(" ")}"` +
+              ` data-column-name="${escapeHtml(column)}"` +
+              ` aria-label="${escapeHtml(`Column: ${column}`)}"` +
+              ' tabindex="0">' +
+              `<span class="token-label">${escapeHtml(column)}</span>` +
+              `<span class="token-value">${escapeHtml(cells[index] ?? "")}</span>` +
+              "</span>";
+          }
+
+          if (!tokenMarkup) {
+            tokenMarkup = `<span class="${classes.join(" ")}">${escapeHtml(cells[index] ?? "")}</span>`;
+          }
+
+          parts.push(tokenMarkup);
+          if (index < comparison.displayColumns.length - 1) {
+            parts.push(`<span class="token sep">${escapeHtml(comparison.delimiter)}</span>`);
+          }
+        });
+
+        return parts.join("");
       }
 
-      function clearActiveChangedTokens() {
-        dom.diffBody
-          .querySelectorAll(".token.changed.is-active")
-          .forEach((node) => node.classList.remove("is-active"));
+      function buildDiffRowMarkup(row, comparison, keySet) {
+        const leftClasses = ["diff-side", "left"];
+        const rightClasses = ["diff-side", "right"];
+        const changedSet = new Set(row.changedColumnIndexes);
+
+        if (!row.leftCells) {
+          leftClasses.push("blank");
+        } else if (row.status === "removed" || row.status === "modified") {
+          leftClasses.push(row.status);
+        }
+
+        if (!row.rightCells) {
+          rightClasses.push("blank");
+        } else if (row.status === "added" || row.status === "modified") {
+          rightClasses.push(row.status);
+        }
+
+        return `
+          <div class="diff-row">
+            <div class="${leftClasses.join(" ")}">
+              <div class="diff-gutter">${row.leftLine ?? ""}</div>
+              <div class="diff-content">${renderLineMarkup(
+                row.leftCells,
+                comparison,
+                changedSet,
+                keySet,
+                "left",
+              )}</div>
+            </div>
+            <div class="${rightClasses.join(" ")}">
+              <div class="diff-gutter">${row.rightLine ?? ""}</div>
+              <div class="diff-content">${renderLineMarkup(
+                row.rightCells,
+                comparison,
+                changedSet,
+                keySet,
+                "right",
+              )}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderSlice() {
+        resetDiffInspector();
+
+        if (!state.comparison || !state.currentSlice) {
+          dom.diffBody.className = "diff-body empty";
+          dom.diffBody.textContent = "No diff rendered yet.";
+          updatePagerAvailability();
+          return;
+        }
+
+        if (!state.currentSlice.rows.length) {
+          dom.diffBody.className = "diff-body empty";
+          dom.diffBody.textContent =
+            state.currentSlice.totalRows === 0 ? "No data to display." : "No differences found.";
+          updatePagerAvailability();
+          return;
+        }
+
+        const keySet = new Set(state.comparison.keyColumnIndexes);
+        dom.diffBody.className = "diff-body";
+        dom.diffBody.innerHTML = state.currentSlice.rows
+          .map((row) => buildDiffRowMarkup(row, state.comparison, keySet))
+          .join("");
+        updatePagerAvailability();
       }
 
       function activateChangedToken(token) {
@@ -1408,152 +2477,295 @@
         renderDetailHint(columnName);
       }
 
-      function resetDiffInspector() {
-        clearActiveChangedTokens();
-        renderDetailHint("");
+      function updateSideFromMeta(meta) {
+        const side = state[meta.sideName];
+        side.headers = meta.headers;
+        side.rowCount = meta.rowCount;
+        side.delimiter = meta.delimiter || "";
+        side.warning = meta.warning || "";
+        side.error = meta.error || "";
+        side.hasParsed = Boolean(meta.hasParsed);
+        side.hasSource = Boolean(meta.hasSource);
+        side.isLarge = side.byteSize > LARGE_SOURCE_BYTES || side.rowCount > LARGE_SOURCE_ROWS;
       }
 
-      function renderLineMarkup(row, displayColumns, changedColumns, keyColumns, delimiter, side) {
-        if (!row) {
-          return "∅";
+      async function syncSides(sideNames, statusText) {
+        const syncVersion = ++state.syncVersion;
+        const requestedRevisions = Object.fromEntries(
+          sideNames.map((sideName) => [sideName, state[sideName].revision]),
+        );
+
+        state.isParsing = true;
+        state.isComparing = false;
+        state.comparison = null;
+        state.currentSlice = null;
+        state.currentPage = 1;
+        state.compareVersion += 1;
+        state.sliceVersion += 1;
+        setSummaryText(statusText);
+        dom.schemaBar.innerHTML = "";
+        dom.diffBody.className = "diff-body empty";
+        dom.diffBody.textContent = "Preparing data...";
+        resetDiffInspector();
+        updateCompareAvailability();
+        updateExportAvailability();
+        updatePagerAvailability();
+        renderAllSides();
+
+        try {
+          const result = await callWorker("syncSides", {
+            sides: sideNames.map((sideName) => ({
+              sideName,
+              sourceText: state[sideName].sourceText,
+            })),
+            delimiter: state.delimiter,
+            ignoreQuotes: state.ignoreQuotes,
+          });
+
+          if (syncVersion !== state.syncVersion) {
+            return;
+          }
+
+          const isStale = sideNames.some(
+            (sideName) => requestedRevisions[sideName] !== state[sideName].revision,
+          );
+          if (isStale) {
+            return;
+          }
+
+          result.metas.forEach(updateSideFromMeta);
+          updateKeyPicker();
+          updateExcludePicker();
+          renderAllSides();
+          resetComparisonState();
+        } catch (error) {
+          if (syncVersion !== state.syncVersion) {
+            return;
+          }
+          resetComparisonState(error instanceof Error ? error.message : "Failed to parse CSV.");
+        } finally {
+          if (syncVersion === state.syncVersion) {
+            state.isParsing = false;
+            renderAllSides();
+            updateCompareAvailability();
+            updateExportAvailability();
+            updatePagerAvailability();
+          }
+        }
+      }
+
+      async function reparseAppliedSources(statusText) {
+        const sideNames = ["left", "right"].filter(
+          (sideName) => state[sideName].sourceText.trim() || state[sideName].hasParsed || state[sideName].error,
+        );
+
+        if (!sideNames.length) {
+          resetComparisonState();
+          return;
         }
 
-        const changedSet = new Set(changedColumns);
-        const keySet = new Set(keyColumns);
-        const parts = [];
-
-        displayColumns.forEach((column, index) => {
-          const classes = ["token"];
-          let tokenMarkup = "";
-
-          if (keySet.has(column)) {
-            classes.push("key");
-          }
-
-          if (changedSet.has(column)) {
-            classes.push("changed", side);
-            const tokenAttrs =
-              ` data-column-name="${escapeHtml(column)}"` +
-              ` aria-label="${escapeHtml(`Column: ${column}`)}"` +
-              ' tabindex="0"';
-            tokenMarkup =
-              `<span class="${classes.join(" ")}"${tokenAttrs}>` +
-              `<span class="token-label">${escapeHtml(column)}</span>` +
-              `<span class="token-value">${escapeHtml(row.values[column] ?? "")}</span>` +
-              "</span>";
-          }
-
-          if (!tokenMarkup) {
-            tokenMarkup = `<span class="${classes.join(" ")}">${escapeHtml(
-              row.values[column] ?? "",
-            )}</span>`;
-          }
-
-          parts.push(tokenMarkup);
-
-          if (index < displayColumns.length - 1) {
-            parts.push(`<span class="token sep">${escapeHtml(delimiter)}</span>`);
-          }
-        });
-
-        return parts.join("");
+        await syncSides(sideNames, statusText);
       }
 
-      function renderDiffRows(comparison) {
-        resetDiffInspector();
+      async function loadFile(sideName, file) {
+        const text = await file.text();
+        const side = state[sideName];
+        side.fileName = file.name;
+        side.sourceText = text;
+        side.draftText = text;
+        side.byteSize = file.size || measureTextSize(text);
+        side.isDirty = false;
+        side.isEditorVisible = false;
+        side.revision += 1;
+        renderSide(sideName);
+        await syncSides([sideName], "Parsing loaded CSV...");
+      }
 
-        const rows = dom.hideUnchanged.checked
-          ? comparison.rows.filter((row) => row.status !== "unchanged")
-          : comparison.rows;
+      function showEditor(sideName) {
+        const side = state[sideName];
+        side.isEditorVisible = true;
+        renderSide(sideName);
+        const { editor } = getSideDom(sideName);
+        editor.focus();
+      }
 
-        if (!rows.length) {
+      function hideEditor(sideName) {
+        state[sideName].isEditorVisible = false;
+        renderSide(sideName);
+      }
+
+      function handleEditorInput(sideName) {
+        const side = state[sideName];
+        const { editor } = getSideDom(sideName);
+        const text = editor.value;
+
+        if (!side.fileName && text.trim()) {
+          side.fileName = "Pasted CSV";
+        }
+
+        side.draftText = text;
+        side.isDirty = text !== side.sourceText;
+        side.revision += 1;
+        renderSide(sideName);
+
+        resetComparisonState(
+          side.isDirty
+            ? "Source changed. Apply changes before comparing."
+            : "Source editor updated. Click Compare to refresh the diff.",
+        );
+      }
+
+      async function applyDraftChanges(sideName) {
+        const side = state[sideName];
+        side.sourceText = side.draftText;
+        side.byteSize = measureTextSize(side.sourceText);
+        side.isDirty = false;
+        renderSide(sideName);
+        await syncSides([sideName], "Applying source changes...");
+      }
+
+      async function requestCurrentSlice() {
+        if (!state.comparison) {
+          return;
+        }
+
+        const sliceVersion = ++state.sliceVersion;
+        dom.diffBody.className = "diff-body empty";
+        dom.diffBody.textContent = "Loading rows...";
+        updatePagerAvailability();
+
+        try {
+          const slice = await callWorker("getVisibleSlice", {
+            hideUnchanged: dom.hideUnchanged.checked,
+            page: state.currentPage,
+            pageSize: PAGE_SIZE,
+          });
+
+          if (sliceVersion !== state.sliceVersion || !state.comparison) {
+            return;
+          }
+
+          state.currentSlice = slice;
+          state.currentPage = slice.page;
+          renderSlice();
+          updateExportAvailability();
+        } catch (error) {
+          if (sliceVersion !== state.sliceVersion) {
+            return;
+          }
           dom.diffBody.className = "diff-body empty";
           dom.diffBody.textContent =
-            comparison.rows.length === 0 ? "No data to display." : "No differences found.";
+            error instanceof Error ? error.message : "Failed to load diff rows.";
+        } finally {
+          updatePagerAvailability();
+        }
+      }
+
+      async function compareCurrentData() {
+        if (!canCompare()) {
           return;
         }
 
-        dom.diffBody.className = "diff-body";
-        dom.diffBody.innerHTML = rows
-          .map((row) => {
-            const leftClasses = ["diff-side", "left"];
-            const rightClasses = ["diff-side", "right"];
+        const compareVersion = ++state.compareVersion;
+        state.isComparing = true;
+        state.comparison = null;
+        state.currentSlice = null;
+        state.currentPage = 1;
+        setSummaryText("Comparing data...");
+        dom.schemaBar.innerHTML = "";
+        dom.diffBody.className = "diff-body empty";
+        dom.diffBody.textContent = "Preparing diff...";
+        resetDiffInspector();
+        updateCompareAvailability();
+        updateExportAvailability();
+        updatePagerAvailability();
 
-            if (!row.leftRow) {
-              leftClasses.push("blank");
-            } else if (row.status === "removed" || row.status === "modified") {
-              leftClasses.push(row.status);
-            }
+        try {
+          const comparison = await callWorker("compare", {
+            keyColumns: [...state.selectedKeys],
+            excludedColumns: [...state.excludedColumns],
+          });
 
-            if (!row.rightRow) {
-              rightClasses.push("blank");
-            } else if (row.status === "added" || row.status === "modified") {
-              rightClasses.push(row.status);
-            }
+          if (compareVersion !== state.compareVersion) {
+            return;
+          }
 
-            return `
-              <div class="diff-row">
-                <div class="${leftClasses.join(" ")}">
-                  <div class="diff-gutter">${row.leftLine ?? ""}</div>
-                  <div class="diff-content">${renderLineMarkup(
-                    row.leftRow,
-                    comparison.displayColumns,
-                    row.changedColumns,
-                    row.keyColumns,
-                    comparison.delimiter,
-                    "left",
-                  )}</div>
-                </div>
-                <div class="${rightClasses.join(" ")}">
-                  <div class="diff-gutter">${row.rightLine ?? ""}</div>
-                  <div class="diff-content">${renderLineMarkup(
-                    row.rightRow,
-                    comparison.displayColumns,
-                    row.changedColumns,
-                    row.keyColumns,
-                    comparison.delimiter,
-                    "right",
-                  )}</div>
-                </div>
-              </div>
-            `;
-          })
-          .join("");
+          state.comparison = comparison;
+          renderSummary(comparison);
+          await requestCurrentSlice();
+        } catch (error) {
+          if (compareVersion !== state.compareVersion) {
+            return;
+          }
+          resetComparisonState(
+            "Comparison failed.",
+            error instanceof Error ? error.message : "Failed to compare CSV.",
+          );
+        } finally {
+          if (compareVersion === state.compareVersion) {
+            state.isComparing = false;
+            updateCompareAvailability();
+            updateExportAvailability();
+            updatePagerAvailability();
+          }
+        }
       }
 
-      function compareCurrentData() {
-        if (!state.left.parsed || !state.right.parsed || state.left.error || state.right.error) {
+      async function exportComparison(kind) {
+        if (!state.comparison || state.isExporting || hasDirtyEdits()) {
           return;
         }
 
-        const keyColumns = [...state.selectedKeys];
-        state.comparison = keyColumns.length
-          ? compareByKey(state.left.parsed, state.right.parsed, keyColumns)
-          : compareByLine(state.left.parsed, state.right.parsed);
+        state.isExporting = true;
+        updateCompareAvailability();
+        updateExportAvailability();
+        renderAllSides();
 
-        renderSummary(state.comparison);
-        renderDiffRows(state.comparison);
+        try {
+          const result = await callWorker("exportComparison", {
+            kind,
+            hideUnchanged: dom.hideUnchanged.checked,
+          });
+
+          if (!result.content) {
+            return;
+          }
+
+          const suffix =
+            kind === "review"
+              ? "review"
+              : kind === "left"
+                ? "left"
+                : "right";
+          downloadTextFile(result.content, `${buildExportBaseName()}__${suffix}.csv`);
+        } finally {
+          state.isExporting = false;
+          updateCompareAvailability();
+          updateExportAvailability();
+          renderAllSides();
+        }
       }
 
-      function syncScroll(source, target) {
+      function syncScroll(sourceEditor, targetEditor, sourceSide, targetSide) {
         let guard = false;
-        source.addEventListener("scroll", () => {
+        sourceEditor.addEventListener("scroll", () => {
           if (guard) {
             guard = false;
             return;
           }
+          if (!state[sourceSide].isEditorVisible || !state[targetSide].isEditorVisible) {
+            return;
+          }
           guard = true;
-          target.scrollTop = source.scrollTop;
-          target.scrollLeft = source.scrollLeft;
+          targetEditor.scrollTop = sourceEditor.scrollTop;
+          targetEditor.scrollLeft = sourceEditor.scrollLeft;
         });
       }
 
       function bindEvents() {
-        const getChangedToken = (target) =>
-          target instanceof Element ? target.closest(".token.changed[data-column-name]") : null;
-
         dom.leftFile.addEventListener("change", async (event) => {
           const file = event.target.files?.[0];
+          event.target.value = "";
           if (file) {
             await loadFile("left", file);
           }
@@ -1561,43 +2773,107 @@
 
         dom.rightFile.addEventListener("change", async (event) => {
           const file = event.target.files?.[0];
+          event.target.value = "";
           if (file) {
             await loadFile("right", file);
           }
         });
 
-        dom.leftEditor.addEventListener("input", () => {
-          if (!state.left.fileName && dom.leftEditor.value.trim()) {
-            state.left.fileName = "Pasted CSV";
-          }
-          scheduleParse("left");
+        dom.leftEditButton.addEventListener("click", () => showEditor("left"));
+        dom.rightEditButton.addEventListener("click", () => showEditor("right"));
+        dom.leftHideButton.addEventListener("click", () => hideEditor("left"));
+        dom.rightHideButton.addEventListener("click", () => hideEditor("right"));
+        dom.leftApplyButton.addEventListener("click", () => {
+          void applyDraftChanges("left");
+        });
+        dom.rightApplyButton.addEventListener("click", () => {
+          void applyDraftChanges("right");
         });
 
-        dom.rightEditor.addEventListener("input", () => {
-          if (!state.right.fileName && dom.rightEditor.value.trim()) {
-            state.right.fileName = "Pasted CSV";
-          }
-          scheduleParse("right");
-        });
+        dom.leftEditor.addEventListener("input", () => handleEditorInput("left"));
+        dom.rightEditor.addEventListener("input", () => handleEditorInput("right"));
 
         dom.delimiterSelect.addEventListener("change", () => {
           state.delimiter = dom.delimiterSelect.value;
-          parseSide("left", dom.leftEditor.value);
-          parseSide("right", dom.rightEditor.value);
+          void reparseAppliedSources("Reparsing sources with the selected delimiter...");
         });
 
         dom.ignoreQuotes.addEventListener("change", () => {
           state.ignoreQuotes = dom.ignoreQuotes.checked;
-          parseSide("left", dom.leftEditor.value);
-          parseSide("right", dom.rightEditor.value);
+          void reparseAppliedSources("Reparsing sources with the selected quote setting...");
         });
 
-        dom.compareButton.addEventListener("click", compareCurrentData);
-        dom.hideUnchanged.addEventListener("change", () => {
-          if (state.comparison) {
-            renderDiffRows(state.comparison);
-          }
+        dom.compareButton.addEventListener("click", () => {
+          void compareCurrentData();
         });
+
+        dom.hideUnchanged.addEventListener("change", () => {
+          if (!state.comparison) {
+            updateExportAvailability();
+            updatePagerAvailability();
+            return;
+          }
+          state.currentPage = 1;
+          void requestCurrentSlice();
+        });
+
+        dom.keyPicker.addEventListener("change", (event) => {
+          const checkbox = event.target.closest("input[type='checkbox']");
+          if (!checkbox) {
+            return;
+          }
+          if (checkbox.checked) {
+            state.selectedKeys.add(checkbox.value);
+          } else {
+            state.selectedKeys.delete(checkbox.value);
+          }
+          updateModeText();
+          updateExcludePicker();
+          resetComparisonState("Comparison options changed. Click Compare to refresh the diff.");
+        });
+
+        dom.excludePicker.addEventListener("change", (event) => {
+          const checkbox = event.target.closest("input[type='checkbox']");
+          if (!checkbox) {
+            return;
+          }
+          if (checkbox.checked) {
+            state.excludedColumns.add(checkbox.value);
+          } else {
+            state.excludedColumns.delete(checkbox.value);
+          }
+          updateExcludeText();
+          resetComparisonState("Comparison options changed. Click Compare to refresh the diff.");
+        });
+
+        dom.exportReviewButton.addEventListener("click", () => {
+          void exportComparison("review");
+        });
+        dom.exportLeftButton.addEventListener("click", () => {
+          void exportComparison("left");
+        });
+        dom.exportRightButton.addEventListener("click", () => {
+          void exportComparison("right");
+        });
+
+        dom.prevPageButton.addEventListener("click", () => {
+          if (!state.currentSlice || state.currentSlice.page <= 1) {
+            return;
+          }
+          state.currentPage = state.currentSlice.page - 1;
+          void requestCurrentSlice();
+        });
+
+        dom.nextPageButton.addEventListener("click", () => {
+          if (!state.currentSlice || state.currentSlice.page >= state.currentSlice.pageCount) {
+            return;
+          }
+          state.currentPage = state.currentSlice.page + 1;
+          void requestCurrentSlice();
+        });
+
+        const getChangedToken = (target) =>
+          target instanceof Element ? target.closest(".token.changed[data-column-name]") : null;
 
         dom.diffBody.addEventListener("focusin", (event) => {
           const token = getChangedToken(event.target);
@@ -1613,10 +2889,7 @@
             activateChangedToken(token);
             return;
           }
-
-          if (!dom.diffBody.contains(event.target)) {
-            resetDiffInspector();
-          }
+          resetDiffInspector();
         });
 
         dom.diffBody.addEventListener("focusout", (event) => {
@@ -1625,7 +2898,6 @@
             activateChangedToken(relatedToken);
             return;
           }
-
           if (
             !(event.relatedTarget instanceof Element) ||
             !dom.diffBody.contains(event.relatedTarget)
@@ -1640,16 +2912,18 @@
           }
         });
 
-        syncScroll(dom.leftEditor, dom.rightEditor);
-        syncScroll(dom.rightEditor, dom.leftEditor);
+        syncScroll(dom.leftEditor, dom.rightEditor, "left", "right");
+        syncScroll(dom.rightEditor, dom.leftEditor, "right", "left");
       }
 
       dom.delimiterSelect.value = state.delimiter;
       dom.ignoreQuotes.checked = state.ignoreQuotes;
-      renderDetailHint("");
-      bindEvents();
+      renderAllSides();
       updateModeText();
-      clearComparisonIfInvalid();
+      updateExcludeText();
+      renderDetailHint("");
+      resetComparisonState();
+      bindEvents();
     </script>
   </body>
 </html>
